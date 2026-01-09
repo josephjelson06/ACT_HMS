@@ -6,9 +6,11 @@ require('dotenv').config();
 
 const app = express();
 const port = process.env.PORT || 8000;
+const morgan = require('morgan');
 
 // Middleware
 app.use(cors());
+app.use(morgan('dev')); // Log requests to console
 app.use(bodyParser.json());
 
 // Database Connection
@@ -34,6 +36,10 @@ const configRoutes = require('./routes/configRoutes');
 const hrRoutes = require('./routes/hrRoutes');
 const bookingRoutes = require('./routes/bookingRoutes');
 const aiRoutes = require('./routes/aiRoutes');
+const opsRoutes = require('./routes/opsRoutes');
+
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpecs = require('./config/swagger');
 
 // Routes
 app.use('/api/v1/auth', authRoutes);
@@ -41,7 +47,11 @@ app.use('/api/v1/admin', tenantRoutes);
 app.use('/api/v1/config', configRoutes);
 app.use('/api/v1/hr', hrRoutes);
 app.use('/api/v1/ai', aiRoutes);
-app.use('/api/v1', bookingRoutes); // Booking routes are root level for /bookings as per spec
+app.use('/api/v1/ops', opsRoutes);
+app.use('/api/v1', bookingRoutes);
+
+// Swagger Documentation
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
 
 app.get('/api/health', (req, res) => {
     res.json({ status: 'UP', timestamp: new Date() });

@@ -37,3 +37,18 @@ exports.clockIn = async (req, res) => {
         res.status(500).json({ message: 'Server error' });
     }
 };
+
+exports.getAttendance = async (req, res) => {
+    try {
+        const result = await db.query(`
+            SELECT a.*, e.first_name, e.last_name 
+            FROM attendance_logs a
+            JOIN employees e ON a.employee_id = e.employee_id
+            ORDER BY a.date DESC, a.check_in_time DESC
+        `);
+        res.json(result.rows);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
+};
