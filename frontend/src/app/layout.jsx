@@ -1,14 +1,18 @@
-import './globals.css';
+'use client';
 
-export const metadata = {
-  title: 'HMS - Super Admin Portal',
-  description: 'Hotel Management System - Super Admin Portal',
-};
+import './globals.css';
+import { AuthProvider } from '@/features/auth/context/AuthContext';
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body className="bg-gray-50">{children}</body>
+      <head>
+        <title>HMS - Hotel Management System</title>
+        <meta name="description" content="Hotel Management System - Super Admin & Tenant Portal" />
+      </head>
+      <body className="bg-gray-50">
+        <AuthProvider>{children}</AuthProvider>
+      </body>
     </html>
   );
 }

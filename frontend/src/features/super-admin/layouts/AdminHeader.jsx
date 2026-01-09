@@ -1,9 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/features/auth/context/AuthContext';
 
 export default function AdminHeader() {
+  const router = useRouter();
+  const { logout } = useAuth();
   const [showMenu, setShowMenu] = useState(false);
+
+  const handleLogout = async () => {
+    await logout();
+    router.push('/login');
+  };
 
   return (
     <header className="bg-white shadow-sm border-b">
@@ -43,7 +52,10 @@ export default function AdminHeader() {
               >
                 System Logs
               </a>
-              <button className="w-full text-left px-4 py-2 text-red-600 hover:bg-red-50 transition font-medium">
+              <button
+                onClick={handleLogout}
+                className="w-full text-left px-4 py-2 text-red-600 hover:bg-red-50 transition font-medium"
+              >
                 Logout
               </button>
             </div>
