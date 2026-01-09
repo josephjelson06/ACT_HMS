@@ -28,7 +28,21 @@ pool.connect((err, client, release) => {
     release();
 });
 
+const authRoutes = require('./routes/authRoutes');
+const tenantRoutes = require('./routes/tenantRoutes');
+const configRoutes = require('./routes/configRoutes');
+const hrRoutes = require('./routes/hrRoutes');
+const bookingRoutes = require('./routes/bookingRoutes');
+const aiRoutes = require('./routes/aiRoutes');
+
 // Routes
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/admin', tenantRoutes);
+app.use('/api/v1/config', configRoutes);
+app.use('/api/v1/hr', hrRoutes);
+app.use('/api/v1/ai', aiRoutes);
+app.use('/api/v1', bookingRoutes); // Booking routes are root level for /bookings as per spec
+
 app.get('/api/health', (req, res) => {
     res.json({ status: 'UP', timestamp: new Date() });
 });
