@@ -1,0 +1,321 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { mockTenantApi } from '../services/mockTenantApi';
+import PermissionGate from '../components/PermissionGate';
+import jsPDF from 'jspdf';
+
+export default function ReportsView() {
+    const [reportType, setReportType] = useState('monthly');
+    const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+    const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+    const [reportData, setReportData] = useState(null);
+    const [loading, setLoading] = useState(false);
+
+    const months = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+
+    const years = [2024, 2025, 2026, 2027];
+
+    const generateReport = async () => {
+        setLoading(true);
+        try {
+            const stats = await mockTenantApi.getDashboardStats();
+            const rooms = await mockTenantApi.getRooms();
+            const bookings = await mockTenantApi.getBookings();
+
+            // Calculate metrics
+            const totalRevenue = stats.todaysRevenue || 0;
+            const occupancyRate = stats.occupancyRate;
+            const totalBookings = bookings.length;
+
+            const roomTypeBreakdown = {
+                standard: rooms.filter(r => r.type === 'standard').length,
+                deluxe: rooms.filter(r => r.type === 'deluxe').length,
+                suite: rooms.filter(r => r.type === 'suite').length,
+            };
+
+            const statusBreakdown = {
+                occupied: rooms.filter(r => r.status === 'occupied').length,
+                clean: rooms.filter(r => r.status === 'clean').length,
+                dirty: rooms.filter(r => r.status === 'dirty').length,
+            };
+
+            setReportData({
+                period: reportType === 'monthly'
+                    ? `${months[selectedMonth - 1]} ${selectedYear}`
+                    : `Year ${selectedYear}`,
+                totalRevenue,
+                totalBookings,
+                occupancyRate,
+                totalRooms: rooms.length,
+                roomTypeBreakdown,
+                statusBreakdown,
+                generatedAt: new Date().toLocaleString(),
+            });
+        } catch (error) {
+            console.error('Error generating report:', error);
+            alert('Failed to generate report');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const downloadPDF = () => {
+        if (!reportData) return;
+
+        const doc = new jsPDF();
+
+        // Title
+        doc.setFontSize(20);
+        doc.text('Hotel Management Report', 20, 20);
+
+        // Period
+        doc.setFontSize(12);
+        doc.text(`Period: ${reportData.period}`, 20, 35);
+        doc.text(`Generated: ${reportData.generatedAt}`, 20, 42);
+
+        // Summary Section
+        doc.setFontSize(16);
+        doc.text('Summary', 20, 55);
+        doc.setFontSize(11);
+        doc.text(`Total Revenue: $${reportData.totalRevenue}`, 25, 65);
+        doc.text(`Total Bookings: ${reportData.totalBookings}`, 25, 72);
+        doc.text(`Occupancy Rate: ${reportData.occupancyRate}%`, 25, 79);
+        doc.text(`Total Rooms: ${reportData.totalRooms}`, 25, 86);
+
+        // Room Type Breakdown
+        doc.setFontSize(16);
+        doc.text('Room Type Breakdown', 20, 100);
+        doc.setFontSize(11);
+        doc.text(`Standard Rooms: ${reportData.roomTypeBreakdown.standard}`, 25, 110);
+        doc.text(`Deluxe Rooms: ${reportData.roomTypeBreakdown.deluxe}`, 25, 117);
+        doc.text(`Suites: ${reportData.roomTypeBreakdown.suite}`, 25, 124);
+
+        // Status Breakdown
+        doc.setFontSize(16);
+        doc.text('Room Status', 20, 138);
+        doc.setFontSize(11);
+        doc.text(`Occupied: ${reportData.statusBreakdown.occupied}`, 25, 148);
+        doc.text(`Available (Clean): ${reportData.statusBreakdown.clean}`, 25, 155);
+        doc.text(`Needs Cleaning: ${reportData.statusBreakdown.dirty}`, 25, 162);
+
+        // Save
+        doc.save(`hotel-report-${reportData.period.replace(/ /g, '-')}.pdf`);
+    };
+
+    const downloadTXT = () => {
+        if (!reportData) return;
+
+        const content = `
+HOTEL MANAGEMENT REPORT
+========================
+
+Period: ${reportData.period}
+Generated: ${reportData.generatedAt}
+
+SUMMARY
+-------
+Total Revenue: $${reportData.totalRevenue}
+Total Bookings: ${reportData.totalBookings}
+Occupancy Rate: ${reportData.occupancyRate}%
+Total Rooms: ${reportData.totalRooms}
+
+ROOM TYPE BREAKDOWN
+-------------------
+Standard Rooms: ${reportData.roomTypeBreakdown.standard}
+Deluxe Rooms: ${reportData.roomTypeBreakdown.deluxe}
+Suites: ${reportData.roomTypeBreakdown.suite}
+
+ROOM STATUS
+-----------
+Occupied: ${reportData.statusBreakdown.occupied}
+Available (Clean): ${reportData.statusBreakdown.clean}
+Needs Cleaning: ${reportData.statusBreakdown.dirty}
+
+---
+Report generated by Hotel Management System
+        `.trim();
+
+        const blob = new Blob([content], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `hotel-report-${reportData.period.replace(/ /g, '-')}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    };
+
+    return (
+        <PermissionGate permission="reports">
+            <div className="space-y-6">
+                <div>
+                    <h2 className="text-3xl font-bold text-gray-900">Reports</h2>
+                    <p className="text-gray-600 mt-1">Generate and download hotel insights</p>
+                </div>
+
+                {/* Report Configuration */}
+                <div className="bg-white rounded-lg shadow p-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Report Configuration</h3>
+
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Report Type</label>
+                            <select
+                                value={reportType}
+                                onChange={(e) => setReportType(e.target.value)}
+                                className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                                <option value="monthly">Monthly</option>
+                                <option value="yearly">Yearly</option>
+                            </select>
+                        </div>
+
+                        {reportType === 'monthly' && (
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Month</label>
+                                <select
+                                    value={selectedMonth}
+                                    onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
+                                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                >
+                                    {months.map((month, index) => (
+                                        <option key={month} value={index + 1}>{month}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Year</label>
+                            <select
+                                value={selectedYear}
+                                onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                                className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                                {years.map((year) => (
+                                    <option key={year} value={year}>{year}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="flex items-end">
+                            <button
+                                onClick={generateReport}
+                                disabled={loading}
+                                className="w-full px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition disabled:opacity-50"
+                            >
+                                {loading ? 'Generating...' : 'Generate Report'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Report Display */}
+                {reportData && (
+                    <>
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <div className="flex items-center justify-between mb-6">
+                                <h3 className="text-lg font-semibold text-gray-900">Report Preview</h3>
+                                <div className="flex gap-3">
+                                    <button
+                                        onClick={downloadPDF}
+                                        className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition flex items-center gap-2"
+                                    >
+                                        📄 Download PDF
+                                    </button>
+                                    <button
+                                        onClick={downloadTXT}
+                                        className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition flex items-center gap-2"
+                                    >
+                                        📝 Download TXT
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="space-y-6">
+                                {/* Header */}
+                                <div className="border-b pb-4">
+                                    <h4 className="text-2xl font-bold text-gray-900">Hotel Management Report</h4>
+                                    <p className="text-gray-600 mt-1">Period: {reportData.period}</p>
+                                    <p className="text-sm text-gray-500">Generated: {reportData.generatedAt}</p>
+                                </div>
+
+                                {/* Summary */}
+                                <div>
+                                    <h5 className="text-lg font-semibold text-gray-900 mb-3">Summary</h5>
+                                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                        <div className="bg-emerald-50 p-4 rounded-lg">
+                                            <p className="text-sm text-gray-600">Total Revenue</p>
+                                            <p className="text-2xl font-bold text-emerald-600">${reportData.totalRevenue}</p>
+                                        </div>
+                                        <div className="bg-blue-50 p-4 rounded-lg">
+                                            <p className="text-sm text-gray-600">Total Bookings</p>
+                                            <p className="text-2xl font-bold text-blue-600">{reportData.totalBookings}</p>
+                                        </div>
+                                        <div className="bg-purple-50 p-4 rounded-lg">
+                                            <p className="text-sm text-gray-600">Occupancy Rate</p>
+                                            <p className="text-2xl font-bold text-purple-600">{reportData.occupancyRate}%</p>
+                                        </div>
+                                        <div className="bg-amber-50 p-4 rounded-lg">
+                                            <p className="text-sm text-gray-600">Total Rooms</p>
+                                            <p className="text-2xl font-bold text-amber-600">{reportData.totalRooms}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Room Type Breakdown */}
+                                <div>
+                                    <h5 className="text-lg font-semibold text-gray-900 mb-3">Room Type Breakdown</h5>
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div className="border rounded-lg p-4">
+                                            <p className="text-sm text-gray-600">Standard Rooms</p>
+                                            <p className="text-xl font-bold text-gray-900">{reportData.roomTypeBreakdown.standard}</p>
+                                        </div>
+                                        <div className="border rounded-lg p-4">
+                                            <p className="text-sm text-gray-600">Deluxe Rooms</p>
+                                            <p className="text-xl font-bold text-gray-900">{reportData.roomTypeBreakdown.deluxe}</p>
+                                        </div>
+                                        <div className="border rounded-lg p-4">
+                                            <p className="text-sm text-gray-600">Suites</p>
+                                            <p className="text-xl font-bold text-gray-900">{reportData.roomTypeBreakdown.suite}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Room Status */}
+                                <div>
+                                    <h5 className="text-lg font-semibold text-gray-900 mb-3">Room Status</h5>
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div className="border rounded-lg p-4">
+                                            <p className="text-sm text-gray-600">Occupied</p>
+                                            <p className="text-xl font-bold text-blue-600">{reportData.statusBreakdown.occupied}</p>
+                                        </div>
+                                        <div className="border rounded-lg p-4">
+                                            <p className="text-sm text-gray-600">Available (Clean)</p>
+                                            <p className="text-xl font-bold text-green-600">{reportData.statusBreakdown.clean}</p>
+                                        </div>
+                                        <div className="border rounded-lg p-4">
+                                            <p className="text-sm text-gray-600">Needs Cleaning</p>
+                                            <p className="text-xl font-bold text-amber-600">{reportData.statusBreakdown.dirty}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </>
+                )}
+
+                {!reportData && !loading && (
+                    <div className="bg-gray-50 rounded-lg p-12 text-center">
+                        <p className="text-gray-500">Select report parameters and click "Generate Report" to view insights</p>
+                    </div>
+                )}
+            </div>
+        </PermissionGate>
+    );
+}
