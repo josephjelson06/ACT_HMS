@@ -26,3 +26,5 @@ services:
       PGADMIN_DEFAULT_PASSWORD: root
     ports:
       - "5050:80"
+    volumes:
+      - C:/Users/josep/Downloads/DockerFolder/pgadmin:/var/lib/pgadmin
